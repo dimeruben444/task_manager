@@ -1468,3 +1468,160 @@ document.addEventListener('wheel', function(e) {
         e.stopPropagation();
     }
 }, { passive: false });
+
+
+// ==========================================
+// GESTIÓN DE ETIQUETAS (TAGS) Y FILTRADO
+// ==========================================
+function updateModalTagsPreview(taskId) {
+    const container = document.querySelector(`.tag-checklist-container[data-task-id="${taskId}"]`);
+    const preview = document.getElementById(`modalTagsPreview${taskId}`);
+    if (!container || !preview) return;
+
+    const checked = container.querySelectorAll('.tag-checkbox-item:checked');
+    if (checked.length === 0) {
+        preview.innerHTML = '<small class="text-muted fw-bold">+</small>';
+        return;
+    }
+
+    preview.innerHTML = Array.from(checked).map(cb => 
+        `<span class="badge rounded-pill text-white" style="background-color: ${cb.dataset.tagColor}; font-size: 0.65rem;">${cb.dataset.tagName}</span>`
+    ).join('');
+}
+
+async function createNewTagAjax(taskId) {
+    const nameInput = document.getElementById(`newTagName${taskId}`);
+    const colorInput = document.getElementById(`newTagColor${taskId}`);
+    if (!nameInput || !nameInput.value.trim()) return;
+
+    const name = nameInput.value.trim();
+    const color = colorInput ? colorInput.value : '#3b82f6';
+
+    try {
+        const res = await fetch('/tasks/api/tags/create/', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCookie('csrftoken'),
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            body: JSON.stringify({ name, color })
+        });
+        const data = await res.json();
+        if (res.ok && data.status === 'success') {
+            const tag = data.tag;
+            nameInput.value = '';
+
+            // Añadir la nueva etiqueta a todos los checklists abiertos en la página
+            document.querySelectorAll('.tag-checklist-container').forEach(list => {
+                const currentTaskId = list.dataset.taskId;
+                const emptyMsg = list.querySelector('.no-tags-msg');
+                if (emptyMsg) emptyMsg.remove();
+
+                if (!list.querySelector(`input[value="${tag.id}"]`)) {
+                    const isOrigin = String(currentTaskId) === String(taskId);
+                    list.insertAdjacentHTML('beforeend', `
+                        <label class="d-flex align-items-center justify-content-between p-1.5 rounded-2 mb-0" data-tag-row-id="${tag.id}" style="cursor: pointer; background-color: #f8fafc;">
+                            <div class="d-flex align-items-center gap-2">
+                                <input type="checkbox" name="tags" value="${tag.id}" class="form-check-input m-0 tag-checkbox-item"
+                                       data-tag-name="${tag.name}" data-tag-color="${tag.color}"
+                                       ${isOrigin ? 'checked' : ''}
+                                       onchange="updateModalTagsPreview('${currentTaskId}')">
+                                <span class="badge rounded-pill text-white px-2.5 py-1" style="background-color: ${tag.color}; font-size: 0.75rem;">${tag.name}</span>
+                            </div>
+                            <button type="button" class="btn btn-link text-danger p-0 border-0 opacity-75" title="Eliminar etiqueta"
+                                    onclick="event.preventDefault(); event.stopPropagation(); deleteTagAjax('${tag.id}', '${currentTaskId}')">
+                                <i class="bi bi-trash3" style="font-size: 0.8rem;"></i>
+                            </button>
+                        </label>
+                    `);
+                }
+            });
+            updateModalTagsPreview(taskId);
+        }
+    } catch (err) {
+        console.error('Error creando etiqueta:', err);
+    }
+}
+
+function filterMatrixByTag(tagId, tagName) {
+    const labelEl = document.getElementById('activeTagFilterLabel');
+    if (labelEl) labelEl.textContent = tagName;
+
+    document.querySelectorAll('.quadrant-container .task-card').forEach(card => {
+        if (!tagId) {
+            card.classList.remove('d-none');
+            return;
+        }
+        const tagsAttr = card.getAttribute('data-tags') || '';
+        const tagList = tagsAttr.split(',').filter(Boolean);
+        if (tagList.includes(String(tagId))) {
+            card.classList.remove('d-none');
+        } else {
+            card.classList.add('d-none');
+        }
+    });
+    updateMatrixAndSidebarCounts();
+}
+
+async function deleteTagAjax(tagId, originTaskId) {
+    if (!confirm('¿Eliminar esta etiqueta definitivamente de todas las tareas?')) return;
+
+    try {
+        const res = await fetch(`/tasks/api/tags/${tagId}/delete/`, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': getCookie('csrftoken'),
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        });
+        const data = await res.json();
+
+        if (res.ok && data.status === 'success') {
+            // 1. Quitar la fila de todos los desplegables y refrescar previsualizaciones
+            document.querySelectorAll('.tag-checklist-container').forEach(list => {
+                const row = list.querySelector(`[data-tag-row-id="${tagId}"]`);
+                if (row) row.remove();
+
+                if (list.querySelectorAll('[data-tag-row-id]').length === 0 && !list.querySelector('.no-tags-msg')) {
+                    list.innerHTML = '<small class="text-muted text-center py-2 no-tags-msg">Aún no has creado etiquetas.</small>';
+                }
+                updateModalTagsPreview(list.dataset.taskId);
+            });
+
+            // 2. Quitar del menú superior de filtro si estaba ahí
+            const filterOption = document.querySelector(`[data-filter-tag-id="${tagId}"]`);
+            if (filterOption && filterOption.closest('li')) {
+                filterOption.closest('li').remove();
+            }
+
+            // 3. Limpiar el atributo data-tags de las tarjetas que la tuvieran
+            document.querySelectorAll('.task-card').forEach(card => {
+                const tagsAttr = card.getAttribute('data-tags') || '';
+                const ids = tagsAttr.split(',').filter(id => id && id !== String(tagId));
+                card.setAttribute('data-tags', ids.length ? ids.join(',') + ',' : '');
+            });
+        }
+    } catch (err) {
+        console.error('Error al eliminar etiqueta:', err);
+    }
+}
+
+
+function selectTagSwatch(taskId, hexColor, btnEl) {
+    const colorInput = document.getElementById(`newTagColor${taskId}`);
+    if (colorInput) colorInput.value = hexColor;
+
+    const previewDot = document.getElementById(`tagPreviewDot${taskId}`);
+    if (previewDot) previewDot.style.backgroundColor = hexColor;
+
+    document.querySelectorAll(`.tag-color-swatch-${taskId}`).forEach(swatch => {
+        swatch.style.borderColor = 'transparent';
+        swatch.style.transform = 'scale(1)';
+    });
+
+    if (btnEl) {
+        btnEl.style.borderColor = '#0f172a';
+        btnEl.style.transform = 'scale(1.12)';
+    }
+}

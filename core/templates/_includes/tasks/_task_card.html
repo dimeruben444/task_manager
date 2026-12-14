@@ -11,11 +11,22 @@
     data-due-date="{{ task.due_date|date:'d M'|default:'' }}"
     data-has-description="{% if task.description %}true{% else %}false{% endif %}"
     data-is-shared="{% if task.assigned_to.exists or task.board.members.exists %}true{% else %}false{% endif %}"
+    data-tags="{% for t in task.tags.all %}{{ t.id }},{% endfor %}"
     style="cursor: pointer;">
     
     <div class="card-body py-2 px-3 d-flex flex-column justify-content-center">
         
         <!-- FILA SUPERIOR: CHECKBOX + TÍTULO + TRES PUNTOS -->
+        {% if task.tags.exists %}
+            <div class="d-flex flex-wrap gap-1 mb-1.5" onclick="handleTaskCardClick('{{ task.id }}')">
+                {% for tag in task.tags.all %}
+                    <span class="badge rounded-pill px-2 py-0.5 fw-semibold text-white shadow-xs"
+                          style="background-color: {{ tag.color }}; font-size: 0.63rem; letter-spacing: 0.2px;">
+                        {{ tag.name }}
+                    </span>
+                {% endfor %}
+            </div>
+        {% endif %}
         <div class="task-card-header d-flex align-items-center justify-content-between position-relative w-100 gap-2" style="min-height: 24px;">
             
             <div class="task-checkbox-wrapper flex-shrink-0" 

@@ -7,7 +7,7 @@ from django.urls import reverse_lazy
 from django.views.generic import CreateView, DeleteView, UpdateView
 
 from tasks.forms import TaskForm
-from tasks.models import Task
+from tasks.models import Task, Tag
 
 from .forms import BoardForm
 from .models import Board, BoardInvitation, Notification
@@ -60,6 +60,8 @@ def dashboard_view(request, board_id=None):
     else:
         base_tasks = Task.objects.filter(
             Q(board__owner=request.user) | Q(board__members=request.user) | Q(assigned_to=request.user)
+        ).exclude(
+            board__hide_in_general=True
         ).distinct()
 
         task_filter = request.GET.get('filter', 'all')
@@ -97,6 +99,9 @@ def dashboard_view(request, board_id=None):
             assigned_users = form.cleaned_data.get('assigned_to')
             if assigned_users:
                 task.assigned_to.set(assigned_users)
+            selected_tags = form.cleaned_data.get('tags')
+            if selected_tags:
+                task.tags.set(selected_tags)
 
             return redirect('dashboard_board', board_id=board_id) if board_id else redirect('dashboard')
     else:
@@ -109,13 +114,13 @@ def dashboard_view(request, board_id=None):
     active_tasks = list(
         Task.objects.filter(id__in=active_task_ids)
         .select_related('board', 'created_by')
-        .prefetch_related('assigned_to', 'board__members')
+        .prefetch_related('assigned_to', 'tags', 'board__members')
         .order_by('created_at')
     )
     completed_tasks = list(
         Task.objects.filter(id__in=completed_task_ids)
         .select_related('board', 'created_by')
-        .prefetch_related('assigned_to')
+        .prefetch_related('assigned_to', 'tags')
         .order_by('-updated_at')[:15]
     )
 
@@ -153,6 +158,7 @@ def dashboard_view(request, board_id=None):
         'default_board': default_board,
         'has_shared_tasks': has_shared_tasks,
         'has_shared_boards': any(b.is_shared == 1 for b in all_boards if not b.is_default),
+        'user_tags': list(Tag.objects.filter(created_by=request.user)),
         'q1_tasks': q1_list,
         'q2_tasks': q2_list,
         'q3_tasks': q3_list,
@@ -253,6 +259,7 @@ class BoardUpdateView(LoginRequiredMixin, UpdateView):
             if color:
                 board.color = color
             board.description = description
+            board.hide_in_general = request.POST.get('hide_in_general') == 'on'
             board.save()
 
         # 1. Gestionar lista de miembros activos en los checkboxes

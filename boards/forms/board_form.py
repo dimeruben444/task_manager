@@ -20,6 +20,7 @@ class BoardForm(forms.ModelForm):
             'title': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Nombre del tablero'}),
             'description': forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
             'color': forms.Select(attrs={'class': 'form-select'}),
+            'hide_in_general': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
         }
 
     def __init__(self, *args, **kwargs):

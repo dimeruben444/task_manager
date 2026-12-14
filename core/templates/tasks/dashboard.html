@@ -88,6 +88,33 @@
                     </a>
                 </div>
             {% endwith %}
+            
+            <!-- FILTRO RÁPIDO POR ETIQUETA -->
+            <div class="dropdown">
+                    <button class="btn btn-sm bg-light border rounded-2xl px-3 py-1.5 fw-semibold text-dark d-flex align-items-center gap-2 shadow-sm"
+                            type="button" id="tagFilterDropdown" data-bs-toggle="dropdown" aria-expanded="false" style="border-radius: 12px; font-size: 0.82rem;">
+                        <i class="bi bi-tags-fill" style="color: #ec4899;"></i>
+                        <span id="activeTagFilterLabel">{% translate "Etiquetas" %}</span>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0 rounded-3 p-2" style="min-width: 200px; z-index: 1060;">
+                        <li>
+                            <button type="button" class="dropdown-item rounded-2 small fw-semibold" onclick="filterMatrixByTag('', '{% translate 'Etiquetas' %}')">
+                                {% translate "Todas las etiquetas" %}
+                            </button>
+                        </li>
+                        {% if user_tags %}
+                            <li><hr class="dropdown-divider my-1"></li>
+                            {% for tag in user_tags %}
+                                <li>
+                                    <button type="button" class="dropdown-item rounded-2 small d-flex align-items-center gap-2" onclick="filterMatrixByTag('{{ tag.id }}', '{{ tag.name|escapejs }}')">
+                                        <span class="rounded-circle d-inline-block" style="width: 10px; height: 10px; background-color: {{ tag.color }};"></span>
+                                        <span>{{ tag.name }}</span>
+                                    </button>
+                                </li>
+                            {% endfor %}
+                        {% endif %}
+                    </ul>
+            </div>
 
         </div>
     </div>
@@ -364,7 +391,7 @@
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script> 
 
-<script src="{% static 'js/dashboard.js' %}?v=1.9"></script> 
+<script src="{% static 'js/dashboard.js' %}?v=2.2"></script> 
 <script src="{% static 'js/task-modal.js' %}?v=1.1"></script>
 <script src="{% static 'js/task-quick-options.js' %}?v=1.1"></script>
 <script src="{% static 'js/task-animation.js' %}?v=1.1"></script> 

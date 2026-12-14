@@ -92,19 +92,16 @@ class CustomUserCreationForm(UserCreationForm):
             field.help_text = None
 
     def clean_email(self):
-        email = self.cleaned_data.get('email')
+        email = self.cleaned_data.get('email', '').strip().lower()
         
-        # 1. Comprobar si el email ya existe en la base de datos
-        if User.objects.filter(email=email).exists():
-            raise forms.ValidationError("Este correo electrónico ya está registrado.")
+        if User.objects.filter(email__iexact=email).exists():
+            raise forms.ValidationError(_("Este correo electrónico ya está registrado."))
         
-        # 2. Validar sintaxis y existencia del dominio MX real
         try:
-            # check_deliverability=True comprueba si el dominio (@gmail.com) tiene servidor de correo activo
-            valid = validate_email(email, check_deliverability=True)
-            return valid.email
-        except EmailNotValidError as e:
-            raise forms.ValidationError("El correo no es válido o el dominio no existe (ej. comprueba si escribiste bien @gmail.com).")        
+            valid = validate_email(email, check_deliverability=False)
+            return valid.normalized
+        except EmailNotValidError:
+            raise forms.ValidationError(_("El correo no es válido (comprueba el formato, ej. usuario@gmail.com)."))
 
     def save(self, commit=True):
         user = super().save(commit=False)

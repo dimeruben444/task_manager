@@ -2,7 +2,7 @@ from django import forms
 from django.utils.translation import gettext_lazy as _
 from django.contrib.auth import get_user_model
 from django.db.models import Q  
-from tasks.models import Task
+from tasks.models import Task, Tag
 from boards.models import Board
 
 User = get_user_model()
@@ -17,6 +17,7 @@ class TaskForm(forms.ModelForm):
             'importance', 
             'board', 
             'assigned_to', 
+            'tags',
             'due_date', 
             'reminder_enabled', 
             'reminder_offset', 
@@ -50,6 +51,9 @@ class TaskForm(forms.ModelForm):
                 'class': 'form-control',
                 'rows': 3,
                 'placeholder': _('Notas ...'),
+            }),
+            'tags': forms.CheckboxSelectMultiple(attrs={
+                'class': 'form-check-input',
             }),
             'due_date': forms.DateTimeInput(
                 attrs={
@@ -86,6 +90,13 @@ class TaskForm(forms.ModelForm):
         self.fields['due_date'].required = False
         self.fields['board'].required = False
         self.fields['assigned_to'].required = False
+        self.fields['tags'].required = False
+        if user:
+            self.fields['tags'].queryset = Tag.objects.filter(
+                Q(created_by=user) | Q(tasks__board__members=user)
+            ).distinct()
+        else:
+            self.fields['tags'].queryset = Tag.objects.none()
         self.fields['reminder_enabled'].required = False
         self.fields['reminder_offset'].required = False
 

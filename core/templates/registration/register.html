@@ -33,7 +33,7 @@
             {% endif %}
 
             <!-- FORMULARIO -->
-            <form method="POST" action="{% url 'register' %}">
+            <form method="POST" action="{% url 'register' %}" id="register-form">
                 {% csrf_token %}
 
                 {% for field in form %}
@@ -82,7 +82,7 @@
                     {% endif %}
                 </div>
 
-                <button type="submit" class="btn btn-success w-100 py-2 fw-semibold rounded-3 shadow-sm mb-3">
+                <button type="submit" id="register-submit-btn" class="btn btn-success w-100 py-2 fw-semibold rounded-3 shadow-sm mb-3">
                     {% translate "Registrarse" %}
                 </button>
             </form>
@@ -98,4 +98,6 @@
         </div>
     </div>
 </div>
+
+<script src="{% static 'js/auth.js' %}" defer></script>
 {% endblock %}

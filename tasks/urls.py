@@ -20,7 +20,12 @@ urlpatterns = [
     # Rutas de API Notificaciones
     path('api/unread-notifications-count/', views.unread_notifications_count, name='unread_notifications_count'),
     path('api/notifications-list-html/', views.notifications_list_html, name='notifications_list_html'),
+    
+    # Rutas de API Etiquetas
+    path('api/tags/create/', views.create_tag_api, name='create_tag_api'),
+    path('api/tags/<int:pk>/delete/', views.delete_tag_api, name='delete_tag_api'),
 
     # Endpoint Cron Recordatorios
+    path('health/', views.healthcheck_ping, name='healthcheck_ping'),
     path('cron/send-reminders/', views.trigger_email_reminders, name='trigger_email_reminders'),
 ]

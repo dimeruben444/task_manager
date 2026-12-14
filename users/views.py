@@ -8,22 +8,28 @@ from .forms import CustomUserCreationForm
 from django.contrib.auth import logout
 from django.http import HttpResponse
 
+from django.db import IntegrityError, transaction
+
 import json
 
 
 
 # REGISTRO DE USUARIOS
 def register_view(request):
+    if request.user.is_authenticated:
+        return redirect('dashboard')
+
     if request.method == 'POST':
         form = CustomUserCreationForm(request.POST)
         if form.is_valid():
-            user = form.save()
-            
-            # Pasamos explícitamente el backend de autenticación
-            login(request, user, backend='users.backends.EmailOrUsernameModelBackend')
-            
-            messages.success(request, '¡Cuenta creada con éxito!')
-            return redirect('dashboard')
+            try:
+                with transaction.atomic():
+                    user = form.save()
+                login(request, user, backend='users.backends.EmailOrUsernameModelBackend')
+                messages.success(request, '¡Cuenta creada con éxito!')
+                return redirect('dashboard')
+            except IntegrityError:
+                form.add_error('username', 'Este nombre de usuario o correo ya acaba de ser registrado.')
     else:
         form = CustomUserCreationForm()
 

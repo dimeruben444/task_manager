@@ -20,7 +20,8 @@ class Board(models.Model):
     description = models.TextField(_('Descripción'), blank=True)
     color = models.CharField(_('Color'),choices=COLOR_CHOICES, max_length=7 ,blank=True, null=True,default='#6B7280')
 
-    is_default = models.BooleanField(_('¿Tablero general?'),default=False)
+    is_default = models.BooleanField(_('¿Tablero general?'), default=False)
+    hide_in_general = models.BooleanField(_('Ocultar tareas en General'), default=False)
 
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL,

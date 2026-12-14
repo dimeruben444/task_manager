@@ -354,6 +354,103 @@
                                     {% endif %}
                                 </div>
 
+                                <!-- ETIQUETAS -->
+                                <div class="dropdown">
+                                    <button class="btn btn-outline-secondary btn-sm text-start w-100 d-flex justify-content-between align-items-center bg-white shadow-none py-2 px-3 border rounded-xl" 
+                                            type="button" 
+                                            id="dropdownTags{{ task.id }}" 
+                                            data-bs-toggle="dropdown" 
+                                            data-bs-auto-close="outside" 
+                                            aria-expanded="false" 
+                                            style="border-radius: 10px;">
+                                        <span class="d-flex align-items-center gap-2 text-dark">
+                                            <i class="bi bi-tags-fill" style="color: #ec4899 !important;"></i>
+                                            <span class="fw-medium text-dark">{% translate "Etiquetas" %}</span>
+                                        </span>
+                                        <div class="d-flex align-items-center gap-1 flex-wrap justify-content-end" id="modalTagsPreview{{ task.id }}">
+                                            {% for tag in task.tags.all %}
+                                                <span class="badge rounded-pill text-white" style="background-color: {{ tag.color }}; font-size: 0.65rem;">{{ tag.name }}</span>
+                                            {% empty %}
+                                                <small class="text-muted fw-bold">+</small>
+                                            {% endfor %}
+                                        </div>
+                                    </button>
+
+                                    <div class="dropdown-menu p-3 shadow-lg border-0 rounded-2xl mt-1 bg-white" 
+                                         aria-labelledby="dropdownTags{{ task.id }}" 
+                                         style="width: 290px; z-index: 1060; border-radius: 14px;">
+                                        <div class="d-flex justify-content-between align-items-center mb-2 pb-1 border-bottom">
+                                            <span class="fw-bold small text-dark">{% translate "Etiquetas" %}</span>
+                                            <button type="button" class="btn-close btn-sm" onclick="bootstrap.Dropdown.getInstance(document.getElementById('dropdownTags{{ task.id }}')).hide();"></button>
+                                        </div>
+
+                                        <!-- Lista de etiquetas existentes -->
+                                        <div class="d-flex flex-column gap-1.5 mb-3 overflow-auto tag-checklist-container" data-task-id="{{ task.id }}" style="max-height: 160px;">
+                                            {% for tag in user_tags %}
+                                                <label class="d-flex align-items-center justify-content-between p-1.5 rounded-2 mb-0" data-tag-row-id="{{ tag.id }}" style="cursor: pointer; background-color: #f8fafc;">
+                                                    <div class="d-flex align-items-center gap-2">
+                                                        <input type="checkbox" 
+                                                               name="tags" 
+                                                               value="{{ tag.id }}" 
+                                                               class="form-check-input m-0 tag-checkbox-item"
+                                                               data-tag-name="{{ tag.name }}"
+                                                               data-tag-color="{{ tag.color }}"
+                                                               {% if tag in task.tags.all %}checked{% endif %}
+                                                               onchange="updateModalTagsPreview('{{ task.id }}')">
+                                                        <span class="badge rounded-pill text-white px-2.5 py-1" style="background-color: {{ tag.color }}; font-size: 0.75rem;">
+                                                            {{ tag.name }}
+                                                        </span>
+                                                    </div>
+                                                    <button type="button" 
+                                                            class="btn btn-link text-danger p-0 border-0 opacity-75" 
+                                                            title="{% translate 'Eliminar etiqueta' %}"
+                                                            onclick="event.preventDefault(); event.stopPropagation(); deleteTagAjax('{{ tag.id }}', '{{ task.id }}')">
+                                                        <i class="bi bi-trash3" style="font-size: 0.8rem;"></i>
+                                                    </button>
+                                                </label>
+                                            {% empty %}
+                                                <small class="text-muted text-center py-2 no-tags-msg">{% translate "Aún no has creado etiquetas." %}</small>
+                                            {% endfor %}
+                                        </div>
+
+                                        <!-- Crear nueva etiqueta rápida -->
+                                        <div class="pt-2 border-top">
+                                            <label class="form-label small fw-bold text-muted mb-1.5 d-flex justify-content-between align-items-center" style="font-size: 0.72rem;">
+                                                <span>{% translate "Nueva etiqueta" %}</span>
+                                                <span class="text-muted fw-normal" style="font-size: 0.68rem;">{% translate "Elige un color" %}</span>
+                                            </label>
+
+                                            <!-- Paleta rápida de colores + selector libre -->
+                                            <div class="d-flex align-items-center justify-content-between gap-1 mb-2">
+                                                <button type="button" class="btn p-0 rounded-circle border-2 tag-color-swatch-{{ task.id }}" style="width: 22px; height: 22px; background-color: #ef4444; border-color: transparent;" onclick="selectTagSwatch('{{ task.id }}', '#ef4444', this)"></button>
+                                                <button type="button" class="btn p-0 rounded-circle border-2 tag-color-swatch-{{ task.id }}" style="width: 22px; height: 22px; background-color: #f97316; border-color: transparent;" onclick="selectTagSwatch('{{ task.id }}', '#f97316', this)"></button>
+                                                <button type="button" class="btn p-0 rounded-circle border-2 tag-color-swatch-{{ task.id }}" style="width: 22px; height: 22px; background-color: #eab308; border-color: transparent;" onclick="selectTagSwatch('{{ task.id }}', '#eab308', this)"></button>
+                                                <button type="button" class="btn p-0 rounded-circle border-2 tag-color-swatch-{{ task.id }}" style="width: 22px; height: 22px; background-color: #22c55e; border-color: transparent;" onclick="selectTagSwatch('{{ task.id }}', '#22c55e', this)"></button>
+                                                <button type="button" class="btn p-0 rounded-circle border-2 tag-color-swatch-{{ task.id }}" style="width: 22px; height: 22px; background-color: #06b6d4; border-color: transparent;" onclick="selectTagSwatch('{{ task.id }}', '#06b6d4', this)"></button>
+                                                <button type="button" class="btn p-0 rounded-circle border-2 tag-color-swatch-{{ task.id }}" style="width: 22px; height: 22px; background-color: #3b82f6; border-color: #0f172a; transform: scale(1.12);" onclick="selectTagSwatch('{{ task.id }}', '#3b82f6', this)"></button>
+                                                <button type="button" class="btn p-0 rounded-circle border-2 tag-color-swatch-{{ task.id }}" style="width: 22px; height: 22px; background-color: #8b5cf6; border-color: transparent;" onclick="selectTagSwatch('{{ task.id }}', '#8b5cf6', this)"></button>
+                                                <button type="button" class="btn p-0 rounded-circle border-2 tag-color-swatch-{{ task.id }}" style="width: 22px; height: 22px; background-color: #ec4899; border-color: transparent;" onclick="selectTagSwatch('{{ task.id }}', '#ec4899', this)"></button>
+
+                                                <label for="newTagColor{{ task.id }}"
+                                                       class="btn btn-light btn-sm p-0 rounded-circle border d-inline-flex align-items-center justify-content-center mb-0"
+                                                       style="width: 24px; height: 24px; cursor: pointer;"
+                                                       title="{% translate 'Más colores' %}">
+                                                    <i class="bi bi-palette-fill text-secondary" style="font-size: 0.72rem;"></i>
+                                                </label>
+                                                <input type="color" id="newTagColor{{ task.id }}" value="#3b82f6" class="visually-hidden"
+                                                       onchange="selectTagSwatch('{{ task.id }}', this.value, null)">
+                                            </div>
+
+                                            <!-- Campo de texto con punto de color activo + botón añadir -->
+                                            <div class="d-flex gap-1.5 align-items-center">
+                                                <span id="tagPreviewDot{{ task.id }}" class="rounded-circle flex-shrink-0 border me-1" style="width: 14px; height: 14px; background-color: #3b82f6;"></span>
+                                                <input type="text" id="newTagName{{ task.id }}" class="form-control form-control-sm" maxlength="30" placeholder="{% translate 'Ej. Urgente, Trabajo...' %}">
+                                                <button type="button" class="btn btn-primary btn-sm px-2.5 fw-bold ms-1" onclick="createNewTagAjax('{{ task.id }}')">+</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
                                 <!-- DESCRIPCIÓN -->
                                 <button class="btn btn-outline-secondary btn-sm text-start w-100 d-flex justify-content-between align-items-center bg-white shadow-none py-2 px-3 border rounded-xl" 
                                         type="button" 

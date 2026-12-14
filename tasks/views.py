@@ -4,7 +4,7 @@ from django.views.generic import UpdateView, DeleteView, View
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.urls import reverse_lazy
 from django.http import JsonResponse
-from .models import Task, Board
+from .models import Task, Board, Tag
 from .forms import TaskForm
 from boards.models import Notification  # Importamos para generar la notificación
 
@@ -110,6 +110,7 @@ class TaskUpdateView(LoginRequiredMixin, UpdateView):
                     'due_date': self.object.due_date,
                     'description': self.object.description or '',
                     'board': self.object.board.id if self.object.board else '',
+                    'tags': list(self.object.tags.values_list('id', flat=True)),
                 }
 
                 kwargs = self.get_form_kwargs()
@@ -142,7 +143,7 @@ class TaskUpdateView(LoginRequiredMixin, UpdateView):
             task.board_id = self.object.board_id
 
         if form.cleaned_data.get('reminder_enabled'):
-            task.reminder_sent = False
+            task.email_notification_sent = False
 
         # RESTRICCIÓN DE NEGOCIO POR FECHA
         date_blocked = False
@@ -266,6 +267,7 @@ def quick_create_task(request):
     urgency = request.POST.get('urgency', 1)
     importance = request.POST.get('importance', 1)
     board_id = request.POST.get('board')
+    tag_ids = request.POST.getlist('tags')
 
     if title:
         board = None
@@ -281,6 +283,8 @@ def quick_create_task(request):
             importance=int(importance),
             board=board
         )
+        if tag_ids:
+            task.tags.set(Tag.objects.filter(id__in=tag_ids, created_by=request.user))
 
     return redirect(request.META.get('HTTP_REFERER', 'dashboard'))
 
@@ -436,6 +440,25 @@ def notifications_list_html(request):
     })
 
 
+import threading
+from django.db import close_old_connections
+
+def _run_send_reminders_background():
+    try:
+        close_old_connections()
+        call_command('send_reminders')
+    except Exception as e:
+        print(f"Error en cron send_reminders: {e}")
+    finally:
+        close_old_connections()
+
+
+@require_GET
+def healthcheck_ping(request):
+    """Endpoint ligero para mantener despierto el contenedor de Render sin sobrecarga."""
+    return JsonResponse({'status': 'alive'})
+
+
 @require_GET
 def trigger_email_reminders(request):
     token = request.GET.get('token', '')
@@ -444,10 +467,46 @@ def trigger_email_reminders(request):
     if not expected_token or token != expected_token:
         return HttpResponseForbidden("Acceso denegado: token inválido.")
 
-    output = io.StringIO()
-    call_command('send_reminders', stdout=output)
+    worker = threading.Thread(target=_run_send_reminders_background, daemon=True)
+    worker.start()
 
     return JsonResponse({
-        'status': 'ok',
-        'log': output.getvalue().strip()
-    })
+        'status': 'queued',
+        'message': 'Proceso de recordatorios iniciado en segundo plano.'
+    }, status=202)
+
+
+@login_required
+@require_POST
+def create_tag_api(request):
+    try:
+        data = json.loads(request.body)
+        name = data.get('name', '').strip()
+        color = data.get('color', '#3b82f6').strip()
+
+        if not name:
+            return JsonResponse({'status': 'error', 'message': 'El nombre es obligatorio'}, status=400)
+
+        tag, created = Tag.objects.get_or_create(
+            name__iexact=name,
+            created_by=request.user,
+            defaults={'name': name[:30], 'color': color}
+        )
+        if not created and tag.color != color:
+            tag.color = color
+            tag.save(update_fields=['color'])
+
+        return JsonResponse({
+            'status': 'success',
+            'tag': {'id': tag.id, 'name': tag.name, 'color': tag.color}
+        })
+    except Exception as e:
+        return JsonResponse({'status': 'error', 'message': str(e)}, status=400)
+
+
+@login_required
+@require_POST
+def delete_tag_api(request, pk):
+    tag = get_object_or_404(Tag, pk=pk, created_by=request.user)
+    tag.delete()
+    return JsonResponse({'status': 'success'})

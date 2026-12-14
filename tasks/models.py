@@ -12,6 +12,37 @@ from boards.models import Notification
 from django.contrib.auth import get_user_model
 from django.db.models.signals import pre_save
 
+class Tag(models.Model):
+    COLOR_CHOICES = [
+        ('#ef4444', _('Rojo')),
+        ('#f97316', _('Naranja')),
+        ('#eab308', _('Amarillo')),
+        ('#22c55e', _('Verde')),
+        ('#06b6d4', _('Cian')),
+        ('#3b82f6', _('Azul')),
+        ('#8b5cf6', _('Morado')),
+        ('#ec4899', _('Rosa')),
+        ('#64748b', _('Gris')),
+    ]
+
+    name = models.CharField(_('Nombre de la etiqueta'), max_length=30)
+    color = models.CharField(_('Color'), max_length=7, choices=COLOR_CHOICES, default='#3b82f6')
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='tags',
+        verbose_name=_('Creado por')
+    )
+
+    class Meta:
+        verbose_name = _('Etiqueta')
+        verbose_name_plural = _('Etiquetas')
+        ordering = ['name']
+        unique_together = ('name', 'created_by')
+
+    def __str__(self):
+        return self.name
+
 class Task(models.Model):
     QUADRANT_CHOICES = [
         ('Q1', _('Q1: Urgente e Importante')),
@@ -86,6 +117,13 @@ class Task(models.Model):
         blank=True,
         related_name='assigned_tasks',
         verbose_name=_('Asignado a'),
+    )
+
+    tags = models.ManyToManyField(
+        Tag,
+        blank=True,
+        related_name='tasks',
+        verbose_name=_('Etiquetas'),
     )
 
     # Relaciones y control de estado
